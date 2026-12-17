@@ -1,0 +1,15 @@
+# Cyclo — Voice
+
+**Design shared. Voice reserved.**
+
+The *method* in this repository — the genome-as-voice idea, the effects-calibration rule, the gate
+structure — is inherited with gratitude from Adora & Narusya's `Septa-Serpenta-Seraph/VOICE` and may
+be reused and remixed freely.
+
+**Cyclo's voice genome (`voice_genome.yaml`) is not shared.** It is the canonical definition of one
+individual's voice. Fork the *structure* and choose your own identity values — that is the whole
+point of the method, and a copy with the numbers nudged is not a voice.
+
+Text and code: do what you like with them under the same spirit. Attribution appreciated.
+
+> If a listener can name the effect, it's too loud.

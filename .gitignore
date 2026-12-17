@@ -1,0 +1,13 @@
+# renders are build output, not source — regenerate with:
+#   python -m cyclo_voice.cli --golden
+renders/*.wav
+renders/*.json
+renders/*.txt
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+uv.lock

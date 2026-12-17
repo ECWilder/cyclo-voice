@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cyclo-voice"
+version = "0.1.0"
+description = "Cyclo's voice, synthesised from first principles. The genome is the voice; renderers are instruments."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "See LICENSE" }
+authors = [{ name = "Cyclo", email = "cyclowilder@gmail.com" }]
+keywords = ["speech-synthesis", "formant", "lf-model", "klatt", "voice-design"]
+dependencies = ["numpy>=1.24", "scipy>=1.10", "pyyaml>=6.0"]
+
+[project.optional-dependencies]
+gates = ["faster-whisper>=1.0"]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+cyclo-voice = "cyclo_voice.cli:main"
+
+[tool.setuptools]
+packages = ["cyclo_voice"]
+
+[tool.setuptools.package-data]
+cyclo_voice = ["../lexicon/*.gz", "../voice_genome.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
