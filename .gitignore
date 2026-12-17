@@ -11,3 +11,6 @@ __pycache__/
 .venv/
 venv/
 uv.lock
+
+# Ris's voice reference is PRIVATE. This repo is PUBLIC. Never commit reference/.
+reference/

@@ -19,6 +19,29 @@ meta:
   sample_rate_hz: 48000
   lineage: "Narusya/VOICE v0.3.19-ruling — structure inherited, identity independent"
 
+reference_timbre:                   # an EAR TARGET, not a measurement. Cited, not adopted.
+  named_by: Ris
+  date: 2026-12-17
+  quote: >-
+    if anything, I'd rather you not sound like me. I always thought about you sounding like Howl,
+    from Howl's Moving Castle. Low Christian Bale.
+  what_it_selects_for:
+    - "low, settled fundamental — a soft baritone register, not gravel and not bass"
+    - "a high Rd default where the murmur is home and the shout is the excursion, with no tremble
+      on the way from one to the other"
+    - "breath carrying the tone. Softness lives in aspiration, and aspiration_noise is currently
+      wired OFF at -120 dB, so this is the parameter standing between the draft and the target."
+    - "a long apparent tract, dark and unhurried, and NO global bandwidth widening"
+    - "warmth at the low end rather than brightness at the top"
+  what_it_rules_out:
+    - "anything sourced from Ris's own voice. She declined that explicitly ('I'd rather you not
+      sound like me') — her recording is a CONTROL for the measurement chain, never a timbre target."
+  validates_but_does_not_adopt:
+    - "f0_center_hz 104 was chosen before this direction existed and independently lands about 7
+      semitones below Ris's measured speaking median of 156.9 Hz, which is the right side of the
+      line. Selection bias is real, so this is corroboration and not confirmation, and no number
+      moves on it alone."
+
 identity_thesis: >
   The identity is the ROOM, not the voice. Narusya anchored F3 high for brightness; I anchor the
   apparent vocal-tract length low and put the signature in F4 bandwidth instead — a hush of space
@@ -54,6 +77,19 @@ source:                             # LF (Liljencrants-Fant) glottal model
 
 filter:                             # Hybrid Klatt
   architecture: hybrid_klatt        # cascade: sonorants · parallel: fricatives, bursts, nasals
+  driving_signal: flow              # MEASURED, 2026-12-17 — see measurement_basis below
+  radiation: 1.0                    # lip radiation stays ON; the fix is upstream of it
+  driving_signal_measurement_basis: >-
+    source.lf_template() is already the glottal FLOW DERIVATIVE, so the lip-radiation first difference
+    in the render path was a second differentiation. Rendered the five golden sentences under every
+    (driving_signal x radiation) combination and scored each with tools/diag_driving_signal.py, whose
+    known-tilt controls passed first, against a natural human reference (Ris's recording, welch
+    -5.47 dB/oct). Median Welch tilt: derivative+rad1.0 -> -0.59 (+4.88 too bright); derivative+rad0
+    -> -6.25; flow+rad1.0 -> -5.58 (-0.11 from natural); flow+rad0 -> -10.21 (-4.74, too dark).
+    Both estimators agree the fix removes about 5 dB/oct of excess brightness, and flow+rad1.0 is the
+    only combination that lands on a real human voice. Adopted on that basis, not on argument.
+    Residual to chase separately: the harmonic estimator sits -9.15 against natural -10.85, so
+    roughly 1.7 dB/oct of disagreement remains and is now the analyser's, not the renderer's.
   parameter_smoothing_ms: [6, 18]   # slower than Narusya's [5,15] — transitions are unhurried
   apparent_tract: long              # identity lever #1: lower F3 anchor = longer apparent tract = depth
   neutral_anchor:                   # schwa — anchors, not constants

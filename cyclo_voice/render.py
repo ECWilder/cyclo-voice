@@ -24,7 +24,7 @@ from . import effects as fx
 from .filter import bandwidth_widen, cascade, radiation, resonator_coeffs
 from .genome import Genome, load_genome
 from .prosody import Plan, plan_text
-from .source import glottal_derivative
+from .source import glottal_derivative, to_flow
 
 
 @dataclasses.dataclass
@@ -136,12 +136,40 @@ def render_plan(
     seed: int = 0,
     sub_pulse_override_db: float | None = None,
     effects_on: bool = True,
+    driving_signal: str | None = None,
+    radiation_amount: float | None = None,
 ) -> RenderResult:
-    """Render an already-planned utterance."""
+    """Render an already-planned utterance.
+
+    ``driving_signal`` selects which glottal quantity excites the vocal tract:
+
+    ``"derivative"``  use ``source.lf_template()`` as-is. This is what the first renders did, and it
+                      makes the lip-radiation first difference a SECOND differentiation relative to
+                      the glottal flow — measured consequence: the source as generated sits at
+                      -4.42 dB/oct (harmonic) where a flow derivative should be near -12, and the lips
+                      land 4-6 dB/oct too bright against natural speech.
+
+    ``"flow"``        integrate to glottal volume velocity first (``source.to_flow``). Narusya named
+                      this on 2026-12-17: "drive the plant with flow, leave radiation at 1.0."
+
+    Which one the genome adopts is pending measurement, not argument. Both are renderable here so the
+    two can be scored against the same golden set with the same instrument.
+    """
     sr = plan.sr
     rng = np.random.default_rng(seed)
 
     voiced_exc, noise_exc = build_excitation(plan, genome, rng)
+
+    flt = genome.raw["filter"]
+    if driving_signal is None:
+        driving_signal = str(flt.get("driving_signal", "derivative")).lower()
+    if radiation_amount is None:
+        radiation_amount = float(flt.get("radiation", 1.0))
+
+    if driving_signal == "flow":
+        voiced_exc = to_flow(voiced_exc)
+        _pk = float(np.max(np.abs(voiced_exc))) or 1.0
+        voiced_exc = voiced_exc / _pk
 
     # --- plant: vocal tract ---------------------------------------------------
     anchor = genome.neutral_anchor()
@@ -164,7 +192,7 @@ def render_plan(
     y_voiced = _tv_cascade(voiced_exc, ftrack, bws, sr)
 
     # --- RADIATION: lip radiation on the voiced path -------------------------
-    y_voiced = radiation(y_voiced, amount=1.0)
+    y_voiced = radiation(y_voiced, amount=radiation_amount)
 
     # --- PARALLEL: fricatives and bursts, bypassing the cascade ---------------
     # The genome specifies `hybrid_klatt — cascade: sonorants · parallel: fricatives, bursts`.
