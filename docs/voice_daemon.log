@@ -1,0 +1,4 @@
+[voice_daemon] nvidia dll dirs: 6
+[voice_daemon] loading C:\Users\riswi\AppData\Local\hermes\cache\whisper-model device=cpu compute_type=int8 ...
+[voice_daemon] WARM in 28.53s. listening on 127.0.0.1:8765
+[Thu 12/17/2026 16:33:55.17] starting voice daemon 
