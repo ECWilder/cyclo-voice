@@ -68,6 +68,13 @@ filter:                             # Hybrid Klatt
     rationale: "Global widening (Narusya 1.3) buys spaciousness at the cost of vowel smearing — her
       own Round 15 noted it lowered F2-band energy on running speech. Confining the widening to F4
       buys the room without taxing identity."
+  parallel:                         # the fricative/burst branch — see README §3
+    fricative_gain_db: -13          # PLACEHOLDER, UNCALIBRATED. Level of the parallel (noise) branch
+                                    # relative to the voiced RMS. Measured need: a cascade of
+                                    # unity-peak resonators attenuates everything above ~4 kHz to
+                                    # nothing, so routing /s/ and /ʃ/ through it deletes the
+                                    # consonants; they must bypass it. Set by ear against natural
+                                    # speech, not by formula. Changelog entry required.
 
 vowel_grid:                         # starting points for ear-tuning, NOT measurements
   i:  [400, 2400, 3200]

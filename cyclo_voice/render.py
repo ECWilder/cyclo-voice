@@ -71,17 +71,30 @@ def _tv_cascade(
     return out
 
 
-def build_excitation(plan: Plan, genome: Genome, rng: np.random.Generator) -> np.ndarray:
-    """Voiced glottal derivative + fricative noise + stop bursts, as one excitation signal."""
-    n = len(plan.f0_track)
-    exc = np.zeros(n, dtype=np.float64)
+def build_excitation(
+    plan: Plan, genome: Genome, rng: np.random.Generator
+) -> tuple[np.ndarray, np.ndarray]:
+    """Build the two excitation paths the genome's hybrid-Klatt architecture calls for.
 
-    # voiced: LF derivative, zero-mean per period (see source.glottal_derivative).
+    Returns ``(voiced, noise)``. They must NOT be summed before the filter stage: the voiced path
+    belongs in the **cascade** (sonorants, where relative formant amplitudes fall out of the
+    series) and the fricative/burst path belongs in a **parallel** branch that bypasses it.
+
+    Routing noise through the cascade was the bug that made ``/s/`` and ``/ʃ/`` vanish: a series of
+    unity-peak resonators rolls off hard above ~4 kHz, so consonants that live at 5–8 kHz were
+    simply deleted. The render measured 0.0% energy in 4–8 kHz on a sentence containing three
+    sibilants, against 2.3% for natural speech.
+    """
+    n = len(plan.f0_track)
+    voiced = np.zeros(n, dtype=np.float64)
+    noise = np.zeros(n, dtype=np.float64)
+
+    # --- voiced: LF derivative, zero-mean per period (see source.glottal_derivative).
     # Jitter and shimmer come from the genome — without them every pulse is identical and the
     # result is audibly a machine. That is not a metaphor: a perfectly periodic source IS robotic.
     if plan.voiced_mask.any():
         pert = genome.perturbation()
-        exc += glottal_derivative(
+        voiced += glottal_derivative(
             plan.f0_track,
             plan.sr,
             genome.rd,
@@ -91,14 +104,10 @@ def build_excitation(plan: Plan, genome: Genome, rng: np.random.Generator) -> np
             rng=rng,
         )
 
-    # fricatives: band-limited noise, gated to the fricative segments
+    # --- unvoiced: band-limited noise, one filter per distinct band --------------
     if plan.noise_track.any():
-        noise = rng.standard_normal(n)
-        from scipy import signal
-
+        white = rng.standard_normal(n)
         nyq = plan.sr / 2
-        out = np.zeros(n, dtype=np.float64)
-        # group segments by band so one filter serves each
         bands: dict[tuple[float, float], list[tuple[int, int]]] = {}
         for seg in plan.segments:
             if seg.noise_band is None:
@@ -112,15 +121,13 @@ def build_excitation(plan: Plan, genome: Genome, rng: np.random.Generator) -> np
             if wn[0] >= wn[1]:
                 continue
             b_, a_ = signal.butter(2, wn, btype="band")
-            filtered = signal.lfilter(b_, a_, noise)
+            filtered = signal.lfilter(b_, a_, white)
             rms = float(np.sqrt(np.mean(filtered**2))) or 1.0
             filtered = filtered / rms
             for a, b in spans:
-                out[a:b] = filtered[a:b]
-        # fricatives are quieter than voiced speech; a fixed, modest level
-        exc += 0.22 * out
+                noise[a:b] = filtered[a:b]
 
-    return exc
+    return voiced, noise
 
 
 def render_plan(
@@ -134,7 +141,7 @@ def render_plan(
     sr = plan.sr
     rng = np.random.default_rng(seed)
 
-    exc = build_excitation(plan, genome, rng)
+    voiced_exc, noise_exc = build_excitation(plan, genome, rng)
 
     # --- plant: vocal tract ---------------------------------------------------
     anchor = genome.neutral_anchor()
@@ -153,10 +160,30 @@ def render_plan(
     f4 = np.full((len(plan.formant_track), 1), formants[3][0], dtype=np.float64)
     ftrack = np.concatenate([plan.formant_track, f4], axis=1)
 
-    y = _tv_cascade(exc, ftrack, bws, sr)
+    # --- CASCADE: sonorants only ---------------------------------------------
+    y_voiced = _tv_cascade(voiced_exc, ftrack, bws, sr)
 
-    # --- radiation ------------------------------------------------------------
-    y = radiation(y, amount=1.0)
+    # --- RADIATION: lip radiation on the voiced path -------------------------
+    y_voiced = radiation(y_voiced, amount=1.0)
+
+    # --- PARALLEL: fricatives and bursts, bypassing the cascade ---------------
+    # The genome specifies `hybrid_klatt — cascade: sonorants · parallel: fricatives, bursts`.
+    # A series of unity-peak resonators rolls off hard above ~4 kHz, so sending sibilants through
+    # it deletes them outright — which is what the 4-8 kHz band measured at 0.0% on a sentence
+    # with three of them. Noise is already band-limited per phoneme by build_excitation, so the
+    # parallel branch only needs its own level. Radiation is deliberately NOT applied here: the
+    # band-limited source is already the right brightness, and differentiating it again would just
+    # add hiss.
+    par = genome.raw["filter"].get("parallel", {})
+    fric_db = float(par.get("fricative_gain_db", -13.0))
+    v_rms = (
+        float(np.sqrt(np.mean(y_voiced[plan.voiced_mask] ** 2)))
+        if plan.voiced_mask.any()
+        else 1.0
+    )
+    if v_rms <= 0:
+        v_rms = 1.0
+    y = y_voiced + noise_exc * (10.0 ** (fric_db / 20.0)) * v_rms
 
     # --- effects rack ---------------------------------------------------------
     if effects_on:
