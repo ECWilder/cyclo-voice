@@ -76,9 +76,20 @@ def build_excitation(plan: Plan, genome: Genome, rng: np.random.Generator) -> np
     n = len(plan.f0_track)
     exc = np.zeros(n, dtype=np.float64)
 
-    # voiced: LF derivative, zero-mean per period (see source.glottal_derivative)
+    # voiced: LF derivative, zero-mean per period (see source.glottal_derivative).
+    # Jitter and shimmer come from the genome — without them every pulse is identical and the
+    # result is audibly a machine. That is not a metaphor: a perfectly periodic source IS robotic.
     if plan.voiced_mask.any():
-        exc += glottal_derivative(plan.f0_track, plan.sr, genome.rd, plan.voiced_mask)
+        pert = genome.perturbation()
+        exc += glottal_derivative(
+            plan.f0_track,
+            plan.sr,
+            genome.rd,
+            plan.voiced_mask,
+            jitter_pct=pert["jitter_local_pct"],
+            shimmer_pct=pert["shimmer_local_pct"],
+            rng=rng,
+        )
 
     # fricatives: band-limited noise, gated to the fricative segments
     if plan.noise_track.any():

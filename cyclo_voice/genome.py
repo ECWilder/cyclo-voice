@@ -76,6 +76,21 @@ class Genome:
         anchor = self.raw["filter"]["neutral_anchor"]
         return {k: Formant(float(v["hz"]), float(v["bw"])) for k, v in anchor.items()}
 
+    def perturbation(self) -> dict[str, float]:
+        """Cycle-to-cycle source variation (jitter, shimmer).
+
+        Each entry may be a bare number or a ``{target, range}`` mapping; both shapes are accepted
+        so the genome can carry uncertainty without the renderer having to care.
+        """
+        pert = self.raw["source"].get("perturbation", {})
+        out: dict[str, float] = {}
+        for key in ("jitter_local_pct", "shimmer_local_pct"):
+            val = pert.get(key)
+            if isinstance(val, dict):
+                val = val.get("target", 0.0)
+            out[key] = float(val or 0.0)
+        return out
+
     def effect(self, name: str) -> dict[str, Any]:
         try:
             return self.raw["effects"][name]

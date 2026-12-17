@@ -110,11 +110,70 @@ def lf_template(n_samples: int, sr: int, rd: float, kappa: float | None = None) 
     return out
 
 
+def local_perturbation(
+    n: int,
+    target_pct: float,
+    rng: np.random.Generator,
+    drift_frac: float = 0.6,
+) -> np.ndarray:
+    """Multiplicative perturbations whose LOCAL cycle-to-cycle variation equals ``target_pct``.
+
+    "Local jitter" is defined as ``mean(|T_k - T_{k+1}|) / mean(T)`` — a *cycle-to-cycle* measure,
+    not a standard deviation. That distinction matters: a series can have a large spread and almost
+    no local variation (a slow drift), or the reverse. So this generates the shape the genome asks
+    for — ``slow_drift_plus_cycle`` — and then **measures what it produced and rescales to hit the
+    target exactly**. Calibrating by formula would be approximate; calibrating by measurement is
+    exact and testable.
+
+    ``drift_frac`` splits the budget between the slow component and the per-cycle component. The
+    genome's ``structure`` field calls for both, so neither is zero.
+    """
+    if n <= 1 or target_pct <= 0.0:
+        return np.zeros(max(n, 0))
+
+    drift_win = max(3, n // 8)
+    drift = np.convolve(rng.standard_normal(n), np.ones(drift_win) / drift_win, mode="same")
+    drift /= drift.std() or 1.0
+    cycle = rng.standard_normal(n)
+    cycle /= cycle.std() or 1.0
+
+    raw = drift_frac * drift + (1.0 - drift_frac) * cycle
+    local = float(np.mean(np.abs(np.diff(raw))))
+    if local > 0:
+        raw = raw * ((target_pct / 100.0) / local)
+    # Centre, so that the perturbed period series has mean exactly 1. Shifting by a constant does
+    # not change mean(|diff|), so this costs nothing and makes the calibration exact rather than
+    # 2-3% high (the smoothed drift is not quite zero-mean at the edges).
+    return raw - float(np.mean(raw))
+
+
+def measured_local_pct(periods: np.ndarray) -> float:
+    """Local jitter/shimmer of a POSITIVE series of period lengths.
+
+        local_pct = mean(|T_k - T_{k+1}|) / mean(T) * 100
+
+    Takes period LENGTHS, not perturbation factors. The denominator is the mean *period*, so
+    feeding this a zero-mean series divides by almost nothing and returns a huge, meaningless
+    number — which is exactly how the first version of this calibration silently mis-sized jitter
+    and shimmer by a factor of ~37.
+    """
+    periods = np.asarray(periods, dtype=np.float64)
+    if periods.size < 2:
+        return 0.0
+    mean = float(np.mean(periods))
+    if mean <= 0:
+        raise ValueError("measured_local_pct needs a positive series (period lengths in samples)")
+    return float(np.mean(np.abs(np.diff(periods))) / mean * 100.0)
+
+
 def glottal_derivative(
     f0_track: np.ndarray,
     sr: int,
     rd: float,
     voiced: np.ndarray | None = None,
+    jitter_pct: float = 0.0,
+    shimmer_pct: float = 0.0,
+    rng: np.random.Generator | None = None,
 ) -> np.ndarray:
     """Sample-accurate LF derivative for a whole utterance with a varying F0 track.
 
@@ -122,12 +181,17 @@ def glottal_derivative(
     then tile-places each template. Zero-mean templates are what kill the DC artefact at source
     rather than filtering it out afterwards.
 
-    Returns the derivative waveform; integrate it with ``to_flow`` to drive the vocal tract.
+    ``jitter_pct`` and ``shimmer_pct`` add the cycle-to-cycle variation a real voice has. Without
+    them every pulse is identical and the result reads as *robotic* — which is not a metaphor, it is
+    a description of a perfectly periodic source. The genome specifies both; leaving them at 0.0 is
+    what produced the first render's machine quality.
     """
     n = len(f0_track)
     out = np.zeros(n, dtype=np.float64)
     if n == 0:
         return out
+
+    rng = rng if rng is not None else np.random.default_rng(0)
 
     f0 = np.asarray(f0_track, dtype=np.float64)
     if voiced is None:
@@ -135,36 +199,47 @@ def glottal_derivative(
     voiced = np.asarray(voiced, dtype=bool)
     f0 = np.where(voiced & (f0 > 0), f0, 0.0)
 
-    # Walk period boundaries by accumulating phase. Segments of consecutive voiced samples become
-    # periods; unvoiced gaps simply stay silent.
     idx = np.flatnonzero(voiced)
     if idx.size == 0:
         return out
 
-    # split into voiced runs
+    # --- pass 1: nominal period grid across every voiced run -------------------
+    periods: list[tuple[int, int]] = []
     splits = np.flatnonzero(np.diff(idx) > 1) + 1
     for run in np.split(idx, splits):
         if run.size < 4:
             continue
         start, stop = int(run[0]), int(run[-1]) + 1
         seg_f0 = f0[start:stop]
-        phase = 0.0
-        pos = 0
-        period_start = 0
-        while period_start < seg_f0.size - 2:
-            local_f0 = float(np.mean(seg_f0[period_start : period_start + 8]))
+        cursor = 0
+        while cursor < seg_f0.size - 2:
+            local_f0 = float(np.mean(seg_f0[cursor : cursor + 8]))
             if local_f0 <= 0:
                 break
             period_len = max(int(round(sr / local_f0)), 8)
-            if period_start + period_len > seg_f0.size:
-                period_len = seg_f0.size - period_start
+            if cursor + period_len > seg_f0.size:
+                period_len = seg_f0.size - cursor
             if period_len < 8:
                 break
-            tmpl = lf_template(period_len, sr, rd)
-            tmpl -= tmpl.mean()  # zero net flow per period — the DC fix, at source
-            out[start + period_start : start + period_start + period_len] += tmpl
-            period_start += period_len
-        del phase, pos
+            periods.append((start + cursor, period_len))
+            cursor += period_len
+
+    if not periods:
+        return out
+
+    # --- perturbation: sized once over the whole utterance, then applied -------
+    jitter = local_perturbation(len(periods), jitter_pct, rng)
+    shimmer = local_perturbation(len(periods), shimmer_pct, rng)
+
+    # --- pass 2: render each period with its own length and amplitude ----------
+    for (abs_start, nominal_len), jit, shim in zip(periods, jitter, shimmer):
+        length = max(int(round(nominal_len * (1.0 + jit))), 8)
+        write_len = min(length, n - abs_start)
+        if write_len < 8:
+            continue
+        tmpl = lf_template(length, sr, rd)
+        tmpl -= tmpl.mean()  # zero net flow per period — the DC fix, at source
+        out[abs_start : abs_start + write_len] += tmpl[:write_len] * (1.0 + shim)
     return out
 
 
