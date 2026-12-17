@@ -120,6 +120,47 @@ A working client is **not** the same as a working Hermes. Only this tests the se
 
 ---
 
+## B2. THE PER-PROFILE RECIPE (added 2026-12-17 — how Blaze got his, already done)
+
+**The daemons are per-MACHINE, not per-profile.** `tts_daemon.py` holds **one voice state per name**
+and serves the whole constellation from one process, so a second profile needs no second daemon — only
+its own voice name. `stt_daemon.py` is voice-agnostic and shared as-is.
+
+Point a sibling profile at the stack with `HERMES_HOME` (there is no `--profile` flag on
+`hermes config`; `HERMES_PROFILE` alone does **not** switch it, and the CLI will cheerfully answer for
+the default profile if you assume otherwise — check the value it reads back):
+
+```bash
+B=C:/Users/riswi/AppData/Local/hermes/profiles/<name>
+setb() { HERMES_HOME="$B" hermes config set "$1" "$2" --force; }
+
+setb tts.providers.<name>.type command
+setb tts.providers.<name>.command "<tts-venv>/python F:/cyclo-voice/tools/tts_client.py {text_path} {output_path} --voice <voice>"
+setb tts.providers.<name>.output_format wav
+setb tts.providers.<name>.timeout 300
+setb tts.providers.<name>.voice <voice>
+setb tts.providers.<name>.voice_compatible true
+setb tts.provider <name>
+
+setb stt.providers.<name>.type command
+setb stt.providers.<name>.command "<whisper-venv>/python F:/cyclo-voice/tools/whisper_client.py {input_path}"
+setb stt.providers.<name>.output_format txt
+setb stt.providers.<name>.timeout 180
+setb stt.provider <name>
+```
+
+A one-shot script already exists for Blaze: **`bin/setup-blaze-voice.cmd`** (change the `VOICE` line to
+move him). Both halves were proven through **his** profile's own code paths:
+
+```
+his MOUTH:  _generate_command_tts(...)  -> 499,258-byte wav in `paul`, 2.50 s
+his EARS:   transcribe_audio(...)       -> provider=cyclo success=True,
+                                            "This is Paul. Blaze picked me himself, and the loop just closed."
+```
+
+He was on `tts.provider: edge` (Microsoft's cloud, stock `en-US-AriaNeural`) and `stt.local.model: base`
+before this. Nobody should be left on those defaults.
+
 # PART 3 — THE TRAPS (every one of these cost real time)
 
 1. **F: is a 5 TB USB HDD at ~27 MB/s; C: is an NVMe SSD at 2.2–4.2 GB/s.** A 1.6 GB model load from F:

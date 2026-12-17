@@ -34,11 +34,15 @@ DEFAULT_VOICE_FILE = r"F:\cyclo-voice\voice_files\charles.safetensors"
 DEFAULT_VOICE = "charles"
 
 
-def ask_daemon(text: str, out: str, timeout: float = 300.0) -> dict | None:
+def ask_daemon(text: str, out: str, voice: str | None = None,
+               timeout: float = 300.0) -> dict | None:
+    payload = {"text": text, "out": out}
+    if voice:
+        payload["voice"] = voice          # the daemon holds one state per named voice
     try:
         with socket.create_connection((TTS_HOST, TTS_PORT), timeout=5.0) as s:
             s.settimeout(timeout)
-            s.sendall((json.dumps({"text": text, "out": out}) + "\n").encode("utf-8"))
+            s.sendall((json.dumps(payload) + "\n").encode("utf-8"))
             buf = b""
             while b"\n" not in buf:
                 chunk = s.recv(65536)
@@ -73,7 +77,7 @@ def main() -> int:
         out.unlink()
 
     t0 = time.time()
-    reply = None if os.environ.get("CYCLO_TTS_NO_DAEMON") else ask_daemon(text, str(out))
+    reply = None if os.environ.get("CYCLO_TTS_NO_DAEMON") else ask_daemon(text, str(out), a.voice)
     if reply and reply.get("ok") and out.exists():
         print(f"[tts_client] WARM daemon voice={a.voice}: synth={reply.get('seconds')}s "
               f"audio={reply.get('audio_seconds')}s speed={reply.get('speed')}x", file=sys.stderr)

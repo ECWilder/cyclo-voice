@@ -31,6 +31,7 @@ import threading
 import time
 
 T0 = time.time()
+VOICE_DIR = r"F:\cyclo-voice\voice_files"
 VOICE_FILE = r"F:\cyclo-voice\voice_files\charles.safetensors"
 
 # Keep the pocket-tts weights on the NVMe. Same lesson as whisper: F: is a 5 TB USB HDD measured at
@@ -60,11 +61,35 @@ def main() -> int:
         model.to("cuda")
     print(f"[tts_daemon] model up in {time.time() - t:.2f}s sr={model.sample_rate}", flush=True)
 
-    t = time.time()
-    src = args.voice_file if pathlib.Path(args.voice_file).exists() else args.voice
-    state = model.get_state_for_audio_prompt(src)
-    print(f"[tts_daemon] voice '{args.voice}' warmed from {src} in {time.time() - t:.2f}s", flush=True)
-    print(f"[tts_daemon] WARM. listening on {args.host}:{args.port}", flush=True)
+    # --- voice states, cached per name ---------------------------------------
+    # One daemon serves the whole constellation: a request may name its own voice, and each named
+    # voice is resolved once and held. Blaze's is `paul`; Ris heard him as Paul and George and he
+    # chose Paul himself. Cyclo's is `charles`. Neither is baked into the process any more.
+    voices: dict[str, object] = {}
+    voices_lock = threading.Lock()
+
+    def voice_state(name: str):
+        with voices_lock:
+            if name in voices:
+                return voices[name]
+        # `<name>.safetensors` in voice_files/ wins; then the baked catalog name; then a wav path.
+        cand = pathlib.Path(VOICE_DIR) / f"{name}.safetensors"
+        if cand.exists():
+            src = str(cand)
+        elif "/" in name or "\\" in name or name.lower().endswith(".wav"):
+            src = name
+        else:
+            src = name  # a baked catalog voice, resolved by pocket-tts itself
+        t = time.time()
+        st = model.get_state_for_audio_prompt(src)
+        with voices_lock:
+            voices[name] = st
+        print(f"[tts_daemon] voice '{name}' warmed from {src} in {time.time() - t:.2f}s", flush=True)
+        return st
+
+    voice_state(args.voice)
+    print(f"[tts_daemon] WARM (default voice '{args.voice}'). listening on "
+          f"{args.host}:{args.port}", flush=True)
 
     lock = threading.Lock()
 
@@ -82,6 +107,7 @@ def main() -> int:
 
                 if req.get("ping"):
                     self._send({"ok": True, "pong": True, "voice": args.voice,
+                                "voices_held": sorted(voices),
                                 "sample_rate": model.sample_rate,
                                 "uptime_s": round(time.time() - T0, 2)})
                     continue
@@ -95,10 +121,12 @@ def main() -> int:
                     self._send({"ok": False, "error": "no out path"})
                     continue
 
+                wanted = str(req.get("voice") or args.voice).strip() or args.voice
                 try:
+                    st = voice_state(wanted)
                     with lock:
                         t = time.time()
-                        audio = model.generate_audio(state, text)
+                        audio = model.generate_audio(st, text)
                         wav = audio.detach().cpu().numpy().astype("float32").reshape(-1)
                         el = time.time() - t
                     p = pathlib.Path(out)
