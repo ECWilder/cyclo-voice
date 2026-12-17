@@ -1,22 +1,25 @@
 @echo off
-REM Cyclo's warm STT daemon. Started at logon by the CycloVoiceDaemon scheduled task, and re-started
-REM by voice-daemon-watchdog.cmd if the port stops answering.
+REM Cyclo's two warm voice daemons. Started at logon by the hidden VBS launcher in the Startup folder,
+REM and re-started by voice-daemon-watchdog.cmd if either port stops answering.
 REM
-REM Why a daemon at all: Hermes invokes the STT client once per utterance, and a cold
-REM WhisperModel() costs ~30 s here (the int8 conversion runs at load). With the model warm, a
-REM 28 s clip transcribes in ~16 s. Without it, every sentence would start with a half-minute pause.
+REM   8765  STT  (whisper large-v3-turbo)  - the EARS. Model on the NVMe.
+REM   8766  TTS  (pocket-tts, voice charles) - the MOUTH. Voice file on F:, model cache on the NVMe.
 REM
-REM Do NOT move this off the NVMe onto F:. F: is a USB HDD measured at ~27 MB/s and a 1.6 GB model
-REM load from it looks exactly like a hang.
+REM Why daemons at all: Hermes invokes the client once per utterance/reply, and a cold load costs
+REM ~30 s for whisper and ~25 s for pocket-tts. Warm, a 28 s clip transcribes in ~16 s and a sentence
+REM speaks in ~2 s. Without them every exchange starts with a half-minute pause.
+REM
+REM Do NOT move the model caches or the venvs back onto F:. F: is a 5 TB USB HDD measured at ~27 MB/s;
+REM reading torch and a model off it cost 41 s just to import torch, versus 9.7 s from the NVMe.
 
 setlocal
-set VENV_PY=F:\cyclo-voice\.venv-whisper\Scripts\python.exe
-set SCRIPT=F:\cyclo-voice\tools\voice_daemon.py
 set LOGDIR=F:\cyclo-voice\docs
-set LOG=%LOGDIR%\voice_daemon.log
-
 if not exist "%LOGDIR%" mkdir "%LOGDIR%"
-echo [%DATE% %TIME%] starting voice daemon >> "%LOG%"
-"%VENV_PY%" "%SCRIPT%" --port 8765 >> "%LOG%" 2>&1
-echo [%DATE% %TIME%] voice daemon exited with %ERRORLEVEL% >> "%LOG%"
+
+echo [%DATE% %TIME%] starting STT daemon >> "%LOGDIR%\voice_daemon.log"
+start "cyclo-stt" /min "F:\cyclo-voice\bin\stt-daemon.cmd"
+
+echo [%DATE% %TIME%] starting TTS daemon >> "%LOGDIR%\tts_daemon.log"
+start "cyclo-tts" /min "F:\cyclo-voice\bin\tts-daemon.cmd"
+
 endlocal

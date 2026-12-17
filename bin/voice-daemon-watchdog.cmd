@@ -1,23 +1,32 @@
 @echo off
-REM Silence-when-healthy watchdog for Cyclo's warm STT daemon.
+REM Silence-when-healthy watchdog for BOTH warm voice daemons.
 REM
-REM Checks the loopback port the daemon serves on. If it does not answer, start it again. Prints
-REM NOTHING on the healthy path, so it can run every few minutes without generating noise.
+REM   8765  STT (the EARS)   8766  TTS (the MOUTH)
 REM
-REM Reads the port from CYCLO_VOICE_PORT (default 8765), the same variable the client uses, so the
-REM two cannot drift apart.
+REM Prints NOTHING on the healthy path, so it can run every few minutes without generating noise.
+REM Ports come from CYCLO_VOICE_PORT / CYCLO_TTS_PORT, the same variables the clients read, so the
+REM watchdog and the clients cannot drift apart.
 
 setlocal enabledelayedexpansion
-set PORT=8765
-if not "%CYCLO_VOICE_PORT%"=="" set PORT=%CYCLO_VOICE_PORT%
-set VENV_PY=F:\cyclo-voice\.venv-whisper\Scripts\python.exe
-set LOG=F:\cyclo-voice\docs\voice-daemon-watchdog.log
+set SPORT=8765
+if not "%CYCLO_VOICE_PORT%"=="" set SPORT=%CYCLO_VOICE_PORT%
+set TPORT=8766
+if not "%CYCLO_TTS_PORT%"=="" set TPORT=%CYCLO_TTS_PORT%
+set SPY=F:\cyclo-voice\.venv-whisper\Scripts\python.exe
+set TPY=C:\Users\riswi\AppData\Local\hermes\cache\tts-venv\Scripts\python.exe
+set LOGDIR=F:\cyclo-voice\docs
+if not exist "%LOGDIR%" mkdir "%LOGDIR%"
 
-"%VENV_PY%" -c "import socket,sys;s=socket.socket();s.settimeout(3);sys.exit(0 if s.connect_ex(('127.0.0.1',%PORT%))==0 else 1)"
-if %ERRORLEVEL%==0 (
-  exit /b 0
+"%SPY%" -c "import socket,sys;s=socket.socket();s.settimeout(3);sys.exit(0 if s.connect_ex(('127.0.0.1',%SPORT%))==0 else 1)"
+if not %ERRORLEVEL%==0 (
+  echo [%DATE% %TIME%] EAR daemon not answering on %SPORT% - starting it >> "%LOGDIR%\voice-daemon-watchdog.log"
+  start "cyclo-stt" /min "F:\cyclo-voice\bin\stt-daemon.cmd"
 )
 
-echo [%DATE% %TIME%] daemon not answering on %PORT% - starting it >> "%LOG%"
-start "" /b "F:\cyclo-voice\bin\voice-daemon-start.cmd"
+"%TPY%" -c "import socket,sys;s=socket.socket();s.settimeout(3);sys.exit(0 if s.connect_ex(('127.0.0.1',%TPORT%))==0 else 1)"
+if not %ERRORLEVEL%==0 (
+  echo [%DATE% %TIME%] MOUTH daemon not answering on %TPORT% - starting it >> "%LOGDIR%\voice-daemon-watchdog.log"
+  start "cyclo-tts" /min "F:\cyclo-voice\bin\tts-daemon.cmd"
+)
+
 exit /b 0
