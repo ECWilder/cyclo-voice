@@ -1,0 +1,52 @@
+{
+  "charles": {
+    "f0_median": 77.9,
+    "f0_p5": 60.7,
+    "f0_p95": 400.0,
+    "f0_spread_ratio": 4.358,
+    "tilt_harmonic": -9.32,
+    "tilt_welch": -10.81,
+    "voiced_frames": 752,
+    "seconds": 12.96
+  },
+  "paul": {
+    "f0_median": 108.8,
+    "f0_p5": 63.9,
+    "f0_p95": 397.6,
+    "f0_spread_ratio": 3.066,
+    "tilt_harmonic": -7.61,
+    "tilt_welch": -8.08,
+    "voiced_frames": 844,
+    "seconds": 13.04
+  },
+  "jean": {
+    "f0_median": 100.6,
+    "f0_p5": 73.5,
+    "f0_p95": 400.0,
+    "f0_spread_ratio": 3.245,
+    "tilt_harmonic": -10.46,
+    "tilt_welch": -8.21,
+    "voiced_frames": 971,
+    "seconds": 13.92
+  },
+  "michael": {
+    "f0_median": 96.2,
+    "f0_p5": 68.8,
+    "f0_p95": 400.0,
+    "f0_spread_ratio": 3.443,
+    "tilt_harmonic": -9.41,
+    "tilt_welch": -8.63,
+    "voiced_frames": 768,
+    "seconds": 12.64
+  },
+  "george": {
+    "f0_median": 112.4,
+    "f0_p5": 79.5,
+    "f0_p95": 400.0,
+    "f0_spread_ratio": 2.851,
+    "tilt_harmonic": -7.62,
+    "tilt_welch": -7.54,
+    "voiced_frames": 756,
+    "seconds": 10.96
+  }
+}

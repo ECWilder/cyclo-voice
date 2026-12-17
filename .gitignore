@@ -14,3 +14,5 @@ uv.lock
 
 # Ris's voice reference is PRIVATE. This repo is PUBLIC. Never commit reference/.
 reference/
+
+voice_files/*.safetensors are exported voice states, not model weights.

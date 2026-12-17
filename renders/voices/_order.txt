@@ -1,0 +1,23 @@
+audition order (each voice says its own name first):
+1. alba
+2. anna
+3. bill_boerst
+4. caro_davy
+5. charles
+6. cosette
+7. eponine
+8. eve
+9. fantine
+10. george
+11. jane
+12. javert
+13. jean
+14. marius
+15. mary
+16. michael
+17. paul
+18. peter_yearsley
+19. stuart_bell
+20. vera
+
+(azelma is Narusya's identity file — deliberately not rendered)

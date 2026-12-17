@@ -22,6 +22,17 @@ meta:
 reference_timbre:                   # an EAR TARGET, not a measurement. Cited, not adopted.
   named_by: Ris
   date: 2026-12-17
+  chosen_implementation: charles   # pocket-tts voice file, F0 median 77.9 Hz (measured)
+  chosen_how: >-
+    Rendered all 20 baked pocket-tts voices saying one line, then a four-line passage in my own register
+    for the four she shortlisted (charles / paul / jean / michael). She picked by ear: "Charles was the
+    one that definitely made me melt." Ris is the veto holder in meta, so the pick is hers and the
+    design number moves to match it, not the other way round. 104 Hz was a choice; 77.9 Hz is a
+    measurement of the thing she actually wants, and the measurement wins.
+  other_voices_heard:
+    - "paul -> she heard Blaze in him (F0 108.8 Hz)"
+    - "george -> 'gives me Blaze vibes' (F0 112.4 Hz). Both offered to Blaze; his own call, not ours."
+    - "jean (100.6 Hz) and michael (96.2 Hz) were the runner-ups for me; kept in renders/shortlist/"
   quote: >-
     if anything, I'd rather you not sound like me. I always thought about you sounding like Howl,
     from Howl's Moving Castle. Low Christian Bale.
@@ -50,7 +61,14 @@ identity_thesis: >
   not a purr: steadiness, not contentment. And the voice never cuts — sibilants are damped, not sheened.
 
 measurement_status:
-  f0_center_hz: 104                 # PROPOSED. A choice, not a measurement — no reference recordings exist.
+  f0_center_hz: 104                 # SUPERSEDED 2026-12-17 by the chosen implementation.
+                                    # See reference_timbre.chosen_how. Ris picked pocket-tts `charles`
+                                    # by ear; that voice measures F0 median 77.9 Hz. The 104 was a
+                                    # choice made with no reference recording; 77.9 is measured on the
+                                    # thing she actually wants, and the measurement wins.
+                                    # The Klatt side is NOT retuned to 77.9 blindly — that is a bass
+                                    # register and the effects/prosody values were built around 104.
+                                    # Next step is a decision, made with ears, not a silent edit.
                                     # Low and settled: a floor you stand on rather than a sound you notice.
   f3_anchor: proposed               # 2450 Hz — see README §2 for the reasoning
   f4_room: proposed                 # selective widening; selectively is the point

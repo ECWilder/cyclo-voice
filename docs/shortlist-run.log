@@ -1,0 +1,18 @@
+[25.1s] model up, sr=24000
+  charles   12.96s  F0 77.9 Hz (60.7-400.0)  tilt h-9.32 w-10.81
+  paul      13.04s  F0 108.8 Hz (63.9-397.6)  tilt h-7.61 w-8.08
+  jean      13.92s  F0 100.6 Hz (73.5-400.0)  tilt h-10.46 w-8.21
+  michael   12.64s  F0 96.2 Hz (68.8-400.0)  tilt h-9.41 w-8.63
+  george    10.96s  F0 112.4 Hz (79.5-400.0)  tilt h-7.62 w-7.54
+
+ranked by lowness (F0 median, low first) — descriptive, not a verdict:
+  charles     77.9 Hz
+  michael     96.2 Hz
+  jean       100.6 Hz
+  paul       108.8 Hz
+  george     112.4 Hz   (Blaze, not me)
+
+genome target (my own choice, pre-existing): 104 Hz
+Ris's speaking median, the natural control:     156.9 Hz
+
+files: F:\cyclo-voice\renders\shortlist
