@@ -16,3 +16,5 @@ uv.lock
 reference/
 
 voice_files/*.safetensors are exported voice states, not model weights.
+
+docs/*.log
